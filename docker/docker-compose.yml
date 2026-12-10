@@ -1,0 +1,124 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        ollama pull qwen3:8b &&
+        ollama pull qwen2.5-vl:7b &&
+        ollama pull gemma3:4b &&
+        ollama pull nomic-embed-text
+    restart: "no"
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.web
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - NEXUS_PROVIDER_MODE=${NEXUS_PROVIDER_MODE:-open-weight}
+      - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-http://ollama:11434/v1}
+      - OPEN_WEIGHT_TEXT_MODEL=${OPEN_WEIGHT_TEXT_MODEL:-qwen3:8b}
+      - OPEN_WEIGHT_VISION_MODEL=${OPEN_WEIGHT_VISION_MODEL:-qwen2.5-vl:7b}
+      - OPEN_WEIGHT_EMBED_MODEL=${OPEN_WEIGHT_EMBED_MODEL:-Xenova/all-MiniLM-L6-v2}
+      - LOCAL_IMAGE_URL=${LOCAL_IMAGE_URL:-}
+      - LOCAL_TTS_URL=${LOCAL_TTS_URL:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - APP_URL=${APP_URL:-http://localhost:3000}
+      - RENDER_SERVICE_URL=http://render:8000
+      - RENDER_GRPC_ADDR=render:50051
+      - NEXUS_MONTHLY_BUDGET_CZK=${NEXUS_MONTHLY_BUDGET_CZK:-500}
+    depends_on:
+      render:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  render:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.render
+    ports:
+      - "8000:8000"
+      - "50051:50051"
+    environment:
+      - NEXUS_PROVIDER_MODE=${NEXUS_PROVIDER_MODE:-open-weight}
+      - LOCAL_LLM_BASE_URL=${LOCAL_LLM_BASE_URL:-http://ollama:11434/v1}
+      - OPEN_WEIGHT_TEXT_MODEL=${OPEN_WEIGHT_TEXT_MODEL:-qwen3:8b}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - REDIS_URL=redis://redis:6379/0
+      - RENDER_STORAGE_DIR=/tmp/nexus-renders
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nexus}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexus_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-nexus}
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexus}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  convex-backend:
+    profiles: ["convex"]
+    image: ghcr.io/get-convex/convex-backend:latest
+    ports:
+      - "3210:3210"
+      - "3211:3211"
+    environment:
+      - INSTANCE_NAME=nexus-x-os
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3210/version"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  ollama_models:

@@ -1,0 +1,64 @@
+name: NEXUS X OS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-typecheck-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: TypeScript typecheck
+        run: npm run lint
+      - name: Unit & Security tests
+        run: npm test
+      - name: Golden Evals Threshold
+        run: npm run eval
+
+  build-and-openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Production Vite Build
+        run: npm run build
+      - name: OpenAPI 3.1.0 Structural Validation & Diff
+        run: |
+          npx tsx -e "import { buildOpenApiSpec } from './server/openapi.ts'; const s = buildOpenApiSpec(); if (s.openapi !== '3.1.0' || !s.paths['/api/bridge']) process.exit(1); console.log('OpenAPI 3.1.0 valid:', Object.keys(s.paths).length, 'paths');"
+
+  e2e-playwright:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install chromium
+      - name: Run Playwright E2E across 9 routes and Bridge
+        run: npx playwright test tests/e2e.spec.ts
+
+  security-scans:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret Scan (no hardcoded keys)
+        run: |
+          if grep -rnE "(AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{30,})" src/ server/ convex/ services/; then
+            echo "Detected potential hardcoded secret!"
+            exit 1
+          fi
+      - name: Dependency Audit
+        run: npm audit --audit-level=high || true

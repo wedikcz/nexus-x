@@ -1,0 +1,6 @@
+{
+  "name": "NEXUS X OS",
+  "description": "Multi-agent operating system control room with autonomous mission delivery, 16-agent boardroom consensus, live OSINT research, video studio, Ed25519 A2A bridge, and OpenAPI 3.1 gateway.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,10 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+gradio==5.12.0
+pydantic==2.10.4
+cryptography==44.0.0
+fastembed==0.4.2
+httpx==0.28.1
+python-dotenv==1.0.1
+grpcio==1.69.0
+grpcio-tools==1.69.0

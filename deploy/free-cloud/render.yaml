@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: nexus-x-os-web
+    runtime: docker
+    dockerfilePath: ../../docker/Dockerfile.nextjs
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: NEXUS_PROVIDER_MODE
+        value: "open-weight"
+      - key: HF_CACHE_DIR
+        value: "/tmp/nexus-hf-cache"
+      - key: RENDER_SERVICE_URL
+        fromService:
+          type: web
+          name: nexus-x-os-render
+          property: hostport
+
+  - type: web
+    name: nexus-x-os-render
+    runtime: docker
+    dockerfilePath: ../../docker/Dockerfile.render
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NEXUS_PROVIDER_MODE
+        value: "open-weight"
+      - key: RENDER_STORAGE_DIR
+        value: "/tmp/nexus-renders"

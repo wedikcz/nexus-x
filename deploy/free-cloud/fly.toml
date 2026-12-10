@@ -1,0 +1,23 @@
+app = "nexus-x-os"
+primary_region = "ams"
+
+[build]
+  dockerfile = "../../docker/Dockerfile.nextjs"
+
+[env]
+  PORT = "3000"
+  NEXUS_PROVIDER_MODE = "open-weight"
+  HF_CACHE_DIR = "/tmp/nexus-hf-cache"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+[[vm]]
+  memory = "2gb"
+  cpu_kind = "shared"
+  cpus = 2
